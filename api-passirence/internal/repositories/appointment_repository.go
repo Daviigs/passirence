@@ -135,3 +135,40 @@ func UpdateAppointmentStatus(ctx context.Context, id int, status string) error {
 			"status": status,
 		}).Error
 }
+
+// ListAppointmentsPendingReminder retorna agendamentos scheduled sem lembrete enviado a partir de fromDate.
+func ListAppointmentsPendingReminder(ctx context.Context, fromDate string) ([]models.Appointment, error) {
+	var appointments []models.Appointment
+
+	err := database.DB.WithContext(ctx).
+		Preload("Services").
+		Where(
+			"status = ? AND reminder_sent = ? AND date >= ?",
+			models.AppointmentStatusScheduled,
+			false,
+			fromDate,
+		).
+		Order("date ASC, start_time ASC").
+		Find(&appointments).Error
+
+	return appointments, err
+}
+
+// MarkAppointmentReminderSent marca o lembrete como enviado apenas se ainda pendente e scheduled.
+func MarkAppointmentReminderSent(ctx context.Context, id int) (bool, error) {
+	result := database.DB.WithContext(ctx).
+		Model(&models.Appointment{}).
+		Where(
+			"id = ? AND reminder_sent = ? AND status = ?",
+			id,
+			false,
+			models.AppointmentStatusScheduled,
+		).
+		Update("reminder_sent", true)
+
+	if result.Error != nil {
+		return false, result.Error
+	}
+
+	return result.RowsAffected > 0, nil
+}

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -100,6 +101,50 @@ func (s *AppointmentNotificationService) NotifyAppointmentCancellation(
 		appointment.ID,
 		telefone,
 	)
+}
+
+// SendAppointmentReminder envia lembrete ao cliente. Retorna erro para o caller decidir persistência.
+func (s *AppointmentNotificationService) SendAppointmentReminder(
+	ctx context.Context,
+	appointment *dtos.AppointmentResponse,
+	serviceIDs []int,
+) error {
+	if appointment == nil {
+		return fmt.Errorf("whatsapp: agendamento inválido")
+	}
+	if !s.canNotify(appointment) {
+		return fmt.Errorf("whatsapp: integração indisponível para agendamento %d", appointment.ID)
+	}
+
+	base, telefone, ok := s.buildBasePayload(ctx, appointment, serviceIDs)
+	if !ok {
+		return fmt.Errorf("whatsapp: dados insuficientes para lembrete do agendamento %d", appointment.ID)
+	}
+
+	payload := whatsapp.AppointmentReminderRequest{
+		Phone:      base.Phone,
+		ClientName: base.ClientName,
+		Service:    base.Service,
+		Date:       base.Date,
+		Time:       base.Time,
+	}
+
+	if err := s.whatsapp.SendAppointmentReminder(ctx, payload); err != nil {
+		log.Printf(
+			"whatsapp: falha ao enviar lembrete do agendamento %d para %s: %v",
+			appointment.ID,
+			telefone,
+			err,
+		)
+		return err
+	}
+
+	log.Printf(
+		"whatsapp: lembrete solicitado para agendamento %d (telefone %s)",
+		appointment.ID,
+		telefone,
+	)
+	return nil
 }
 
 func (s *AppointmentNotificationService) canNotify(appointment *dtos.AppointmentResponse) bool {

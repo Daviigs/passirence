@@ -37,11 +37,12 @@ export function buildAppointmentCancelMessage(payload: AppointmentCancelPayload)
 
 export function buildAppointmentReminderMessage(payload: AppointmentReminderPayload): string {
   return (
-    `Olá, ${payload.clientName}! ⏰\n\n` +
-    `Lembrete do seu agendamento:\n` +
-    `• Serviço: ${payload.service}\n` +
-    `• Data: ${payload.date}\n` +
-    `• Horário: ${payload.time}\n\n` +
-    `Aguardamos você!`
+    `⏰✂️ *Lembrete de Agendamento*\n\n` +
+    `Olá, ${payload.clientName}! 👊\n\n` +
+    `Estamos passando para lembrar do seu agendamento:\n\n` +
+    `📅 Data: ${payload.date}\n` +
+    `🕐 Horário: ${payload.time}\n\n` +
+    `Caso aconteça algum imprevisto, por gentileza nos avise com antecedência.\n\n` +
+    `💈 Obrigado pela preferência`
   );
 }

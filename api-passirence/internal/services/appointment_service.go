@@ -353,11 +353,17 @@ func (s *AppointmentService) UpdateAppointment(
 		return nil, apperror.Internal("falha ao calcular horário de término")
 	}
 
+	rescheduled := existing.Date != req.Date || existing.StartTime != req.StartTime
+
 	existing.ProfessionalID = req.ProfessionalID
 	existing.Date = req.Date
 	existing.StartTime = req.StartTime
 	existing.EndTime = endTime
 	existing.Status = nextStatus
+
+	if rescheduled {
+		existing.ReminderSent = false
+	}
 
 	if err := repositories.UpdateAppointmentWithServices(ctx, existing, req.ServiceIDs); err != nil {
 		return nil, apperror.Internal("falha ao atualizar agendamento")

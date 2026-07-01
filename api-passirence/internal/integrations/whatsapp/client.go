@@ -48,6 +48,55 @@ func (c *Client) SendAppointmentCancel(
 	return c.post(ctx, "/messages/appointment/cancel", payload)
 }
 
+func (c *Client) SendAppointmentReminder(
+	ctx context.Context,
+	payload AppointmentReminderRequest,
+) error {
+	return c.post(ctx, "/messages/appointment/reminder", payload)
+}
+
+type whatsAppStatusResponse struct {
+	Success bool `json:"success"`
+	Data    struct {
+		Connected bool `json:"connected"`
+	} `json:"data"`
+}
+
+// IsConnected verifica se a sessão WhatsApp está conectada via GET /whatsapp/status.
+func (c *Client) IsConnected(ctx context.Context) (bool, error) {
+	if !c.enabled {
+		return false, nil
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/whatsapp/status", nil)
+	if err != nil {
+		return false, fmt.Errorf("whatsapp: create status request: %w", err)
+	}
+
+	if c.apiKey != "" {
+		req.Header.Set("X-API-Key", c.apiKey)
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("whatsapp: status request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return false, fmt.Errorf("whatsapp: status %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var status whatsAppStatusResponse
+	if err := json.Unmarshal(respBody, &status); err != nil {
+		return false, fmt.Errorf("whatsapp: decode status response: %w", err)
+	}
+
+	return status.Data.Connected, nil
+}
+
 func (c *Client) post(ctx context.Context, path string, payload any) error {
 	if !c.enabled {
 		return nil

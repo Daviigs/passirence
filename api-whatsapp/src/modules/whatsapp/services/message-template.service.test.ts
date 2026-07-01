@@ -44,8 +44,10 @@ describe('message-template.service', () => {
       time: '09:00',
     });
 
-    expect(message).toContain('Lembrete');
+    expect(message).toContain('Lembrete de Agendamento');
     expect(message).toContain('Pedro');
+    expect(message).toContain('03/07/2026');
     expect(message).toContain('09:00');
+    expect(message).toContain('Obrigado pela preferência');
   });
 });

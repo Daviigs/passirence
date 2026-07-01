@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
+
 	"api-passirence/internal/database"
 	"api-passirence/internal/routes"
+	"api-passirence/internal/scheduler"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -12,6 +15,9 @@ import (
 func main() {
 
 	database.ConnectDatabase()
+
+	ctx := context.Background()
+	scheduler.StartReminderScheduler(ctx)
 
 	r := gin.Default()
 
