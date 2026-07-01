@@ -15,6 +15,8 @@ func AppointmentRoutes(router *gin.RouterGroup) {
 	router.POST("", handler.CreateAppointment)
 	router.GET("/:id", handler.GetByID)
 	router.PUT("/:id", handler.UpdateAppointment)
+	router.POST("/:id/cancel/request", handler.RequestCancelAppointment)
+	router.POST("/:id/cancel/confirm", handler.ConfirmCancelAppointment)
 	router.PATCH("/:id/cancel", handler.CancelAppointment)
 	router.PATCH("/:id/finish", handler.FinishAppointment)
 }

@@ -161,6 +161,44 @@ func (h *AppointmentHandler) CancelAppointment(c *gin.Context) {
 	response.JSON(c, http.StatusOK, result)
 }
 
+func (h *AppointmentHandler) RequestCancelAppointment(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		response.Error(c, apperror.Validation("id inválido"))
+		return
+	}
+
+	result, err := h.service.RequestCancelAppointment(c.Request.Context(), id)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.JSON(c, http.StatusOK, result)
+}
+
+func (h *AppointmentHandler) ConfirmCancelAppointment(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		response.Error(c, apperror.Validation("id inválido"))
+		return
+	}
+
+	var req dtos.ConfirmCancelAppointmentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, apperror.Validation("JSON inválido: "+err.Error()))
+		return
+	}
+
+	result, err := h.service.ConfirmCancelAppointment(c.Request.Context(), id, &req)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.JSON(c, http.StatusOK, result)
+}
+
 func (h *AppointmentHandler) FinishAppointment(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {

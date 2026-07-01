@@ -2,6 +2,7 @@ package services
 
 import (
 	"api-passirence/internal/dtos"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +38,19 @@ func TestFormatTimeHHMM(t *testing.T) {
 	}
 	if formatTimeHHMM("9") != "9" {
 		t.Fatalf("short time should be returned as-is: %q", formatTimeHHMM("9"))
+	}
+}
+
+func TestBuildCancelConfirmationCodeMessage(t *testing.T) {
+	msg := buildCancelConfirmationCodeMessage("Maria", "4829")
+	if !strings.Contains(msg, "Maria") {
+		t.Fatal("message should contain client name")
+	}
+	if !strings.Contains(msg, "*4829*") {
+		t.Fatal("message should contain code")
+	}
+	if !strings.Contains(msg, "5 minutos") {
+		t.Fatal("message should mention expiry")
 	}
 }
 

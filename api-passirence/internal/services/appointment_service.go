@@ -2,6 +2,7 @@ package services
 
 import (
 	"api-passirence/internal/apperror"
+	"api-passirence/internal/cancelcode"
 	"api-passirence/internal/config"
 	"api-passirence/internal/dtos"
 	integrationwhatsapp "api-passirence/internal/integrations/whatsapp"
@@ -19,6 +20,7 @@ const availabilityDaysAhead = 60
 
 type AppointmentService struct {
 	notifications *AppointmentNotificationService
+	cancelCodes   *CancelCodeService
 }
 
 func NewAppointmentService() *AppointmentService {
@@ -27,6 +29,7 @@ func NewAppointmentService() *AppointmentService {
 
 	return &AppointmentService{
 		notifications: NewAppointmentNotificationService(whatsappClient),
+		cancelCodes:   NewCancelCodeService(),
 	}
 }
 
@@ -373,6 +376,76 @@ func (s *AppointmentService) UpdateAppointment(
 }
 
 func (s *AppointmentService) CancelAppointment(ctx context.Context, id int) (*dtos.AppointmentResponse, error) {
+	if _, err := s.validateCancellable(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.executeCancel(ctx, id)
+}
+
+// RequestCancelAppointment gera código, envia via WhatsApp e aguarda confirmação no site.
+func (s *AppointmentService) RequestCancelAppointment(ctx context.Context, id int) (*dtos.CancelRequestResponse, error) {
+	if _, err := s.validateCancellable(ctx, id); err != nil {
+		return nil, err
+	}
+
+	result, err := s.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	code, err := s.cancelCodes.Generate(id)
+	if err != nil {
+		return nil, apperror.Internal("falha ao gerar código de confirmação")
+	}
+
+	if err := s.notifications.SendCancelConfirmationCode(ctx, result, code); err != nil {
+		s.cancelCodes.Remove(id)
+		return nil, apperror.Internal("falha ao enviar código via WhatsApp")
+	}
+
+	return &dtos.CancelRequestResponse{
+		Message: "Código de confirmação enviado para seu WhatsApp.",
+	}, nil
+}
+
+// ConfirmCancelAppointment valida o código e executa o cancelamento.
+func (s *AppointmentService) ConfirmCancelAppointment(
+	ctx context.Context,
+	id int,
+	req *dtos.ConfirmCancelAppointmentRequest,
+) (*dtos.AppointmentResponse, error) {
+	if req == nil {
+		return nil, apperror.Validation("body inválido")
+	}
+
+	code := strings.TrimSpace(req.Code)
+	if len(code) != 4 {
+		return nil, apperror.Validation("código deve ter 4 dígitos")
+	}
+	for _, ch := range code {
+		if ch < '0' || ch > '9' {
+			return nil, apperror.Validation("código deve conter apenas números")
+		}
+	}
+
+	if _, err := s.validateCancellable(ctx, id); err != nil {
+		return nil, err
+	}
+
+	switch s.cancelCodes.Validate(id, code) {
+	case cancelcode.NotFound:
+		return nil, apperror.Validation("código não encontrado. Inicie o cancelamento novamente.")
+	case cancelcode.Expired:
+		return nil, apperror.Validation("código expirado. Inicie o cancelamento novamente.")
+	case cancelcode.Mismatch:
+		return nil, apperror.Validation("código inválido")
+	}
+
+	s.cancelCodes.Remove(id)
+	return s.executeCancel(ctx, id)
+}
+
+func (s *AppointmentService) validateCancellable(ctx context.Context, id int) (*models.Appointment, error) {
 	existing, err := s.getActiveAppointment(ctx, id)
 	if err != nil {
 		return nil, err
@@ -387,6 +460,10 @@ func (s *AppointmentService) CancelAppointment(ctx context.Context, id int) (*dt
 		return nil, apperror.Validation("não é possível cancelar agendamento finalizado")
 	}
 
+	return existing, nil
+}
+
+func (s *AppointmentService) executeCancel(ctx context.Context, id int) (*dtos.AppointmentResponse, error) {
 	if err := repositories.UpdateAppointmentStatus(ctx, id, models.AppointmentStatusCancelled); err != nil {
 		return nil, apperror.Internal("falha ao cancelar agendamento")
 	}

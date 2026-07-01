@@ -147,6 +147,63 @@ func (s *AppointmentNotificationService) SendAppointmentReminder(
 	return nil
 }
 
+// SendCancelConfirmationCode envia o código de confirmação de cancelamento via WhatsApp.
+func (s *AppointmentNotificationService) SendCancelConfirmationCode(
+	ctx context.Context,
+	appointment *dtos.AppointmentResponse,
+	code string,
+) error {
+	if appointment == nil {
+		return fmt.Errorf("whatsapp: agendamento inválido")
+	}
+	if !s.canNotify(appointment) {
+		return fmt.Errorf("whatsapp: integração indisponível")
+	}
+
+	cliente, err := repositories.GetClienteByID(ctx, appointment.ClientID)
+	if err != nil {
+		log.Printf(
+			"whatsapp: falha ao buscar cliente %d para código de cancelamento (agendamento %d): %v",
+			appointment.ClientID,
+			appointment.ID,
+			err,
+		)
+		return fmt.Errorf("whatsapp: cliente não encontrado")
+	}
+
+	telefone := phone.Normalize(cliente.Telefone)
+	if telefone == "" {
+		log.Printf(
+			"whatsapp: cliente %d sem telefone válido (agendamento %d)",
+			appointment.ClientID,
+			appointment.ID,
+		)
+		return fmt.Errorf("whatsapp: telefone do cliente inválido")
+	}
+
+	payload := whatsapp.SendMessageRequest{
+		Phone:   telefone,
+		Message: buildCancelConfirmationCodeMessage(appointment.ClientName, code),
+	}
+
+	if err := s.whatsapp.SendTextMessage(ctx, payload); err != nil {
+		log.Printf(
+			"whatsapp: falha ao enviar código de cancelamento do agendamento %d para %s: %v",
+			appointment.ID,
+			telefone,
+			err,
+		)
+		return err
+	}
+
+	log.Printf(
+		"whatsapp: código de cancelamento solicitado para agendamento %d (telefone %s)",
+		appointment.ID,
+		telefone,
+	)
+	return nil
+}
+
 func (s *AppointmentNotificationService) canNotify(appointment *dtos.AppointmentResponse) bool {
 	if s.whatsapp == nil || !s.whatsapp.Enabled() {
 		return false
@@ -266,4 +323,18 @@ func formatTimeHHMM(raw string) string {
 		return raw[:5]
 	}
 	return raw
+}
+
+func buildCancelConfirmationCodeMessage(clientName, code string) string {
+	return fmt.Sprintf(
+		"🛑 *Confirmação de Cancelamento*\n\n"+
+			"Olá, %s!\n\n"+
+			"Recebemos uma solicitação para cancelar seu agendamento.\n\n"+
+			"Digite o código abaixo no site para confirmar o cancelamento:\n\n"+
+			"🔐 *%s*\n\n"+
+			"Este código expira em *5 minutos*.\n\n"+
+			"Caso você não tenha solicitado esse cancelamento, basta ignorar esta mensagem.",
+		clientName,
+		code,
+	)
 }

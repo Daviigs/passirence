@@ -25,6 +25,12 @@ type AppointmentCancelRequest = AppointmentMessageRequest
 // AppointmentReminderRequest is sent to POST /messages/appointment/reminder.
 type AppointmentReminderRequest = AppointmentMessageRequest
 
+// SendMessageRequest is sent to POST /messages/send.
+type SendMessageRequest struct {
+	Phone   string `json:"phone"`
+	Message string `json:"message"`
+}
+
 type apiErrorResponse struct {
 	Success bool   `json:"success"`
 	Error   string `json:"error"`

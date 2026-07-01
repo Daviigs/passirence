@@ -40,8 +40,11 @@ export class AppointmentsComponent implements OnInit {
   isLoading = signal(true);
   loadError = signal('');
   cancelingId = signal<number | null>(null);
+  pendingCancelId = signal<number | null>(null);
+  cancelCode = signal('');
   cancelError = signal('');
   cancelSuccess = signal('');
+  cancelInfo = signal('');
 
   ngOnInit(): void {
     const state = history.state as { clientId?: number; clientName?: string };
@@ -119,23 +122,55 @@ export class AppointmentsComponent implements OnInit {
     if (!appointment.canCancel || this.cancelingId() !== null) return;
 
     const confirmed = confirm(
-      `Deseja cancelar o agendamento de ${this.formatDate(appointment.date)} às ${this.formatTime(appointment.startTime)}?`,
+      `Deseja cancelar o agendamento de ${this.formatDate(appointment.date)} às ${this.formatTime(appointment.startTime)}? Um código de confirmação será enviado ao seu WhatsApp.`,
     );
     if (!confirmed) return;
 
     this.cancelError.set('');
     this.cancelSuccess.set('');
+    this.cancelInfo.set('');
+    this.cancelCode.set('');
+    this.pendingCancelId.set(null);
     this.cancelingId.set(appointment.id);
 
-    this.appointmentsApi.cancelAppointment(appointment.id).subscribe({
+    this.appointmentsApi.requestCancelAppointment(appointment.id).subscribe({
+      next: (res) => {
+        this.cancelingId.set(null);
+        this.pendingCancelId.set(appointment.id);
+        this.cancelInfo.set(res.message || 'Código enviado para seu WhatsApp.');
+      },
+      error: (err: Error) => {
+        this.cancelingId.set(null);
+        this.cancelError.set(err.message || 'Não foi possível solicitar o cancelamento.');
+      },
+    });
+  }
+
+  confirmCancelAppointment(appointment: AppointmentView): void {
+    if (this.cancelingId() !== null) return;
+
+    const code = this.cancelCode().trim();
+    if (code.length !== 4) {
+      this.cancelError.set('Informe o código de 4 dígitos enviado ao WhatsApp.');
+      return;
+    }
+
+    this.cancelError.set('');
+    this.cancelSuccess.set('');
+    this.cancelInfo.set('');
+    this.cancelingId.set(appointment.id);
+
+    this.appointmentsApi.confirmCancelAppointment(appointment.id, code).subscribe({
       next: () => {
         this.cancelingId.set(null);
+        this.pendingCancelId.set(null);
+        this.cancelCode.set('');
         this.cancelSuccess.set('Agendamento cancelado com sucesso.');
         this.loadAppointments();
       },
       error: (err: Error) => {
         this.cancelingId.set(null);
-        this.cancelError.set(err.message || 'Não foi possível cancelar o agendamento.');
+        this.cancelError.set(err.message || 'Não foi possível confirmar o cancelamento.');
       },
     });
   }

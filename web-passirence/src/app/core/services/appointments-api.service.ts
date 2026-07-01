@@ -151,6 +151,31 @@ export class AppointmentsApiService {
       );
   }
 
+  requestCancelAppointment(id: number): Observable<{ message: string }> {
+    return this.http
+      .post<{ message: string } | { data: { message: string } }>(
+        `${this.baseUrl}/appointments/${id}/cancel/request`,
+        null,
+      )
+      .pipe(
+        unwrapData<{ message: string }>(),
+        catchError((err) => throwError(() => this.toApiError(err))),
+      );
+  }
+
+  confirmCancelAppointment(id: number, code: string): Observable<AdminAppointment> {
+    return this.http
+      .post<AppointmentApi | { data: AppointmentApi }>(
+        `${this.baseUrl}/appointments/${id}/cancel/confirm`,
+        { code },
+      )
+      .pipe(
+        unwrapData<AppointmentApi>(),
+        map((item) => this.mapAdminAppointment(item)),
+        catchError((err) => throwError(() => this.toApiError(err))),
+      );
+  }
+
   finishAppointment(id: number): Observable<AdminAppointment> {
     return this.http
       .patch<AppointmentApi | { data: AppointmentApi }>(

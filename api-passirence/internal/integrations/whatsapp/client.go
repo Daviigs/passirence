@@ -55,6 +55,10 @@ func (c *Client) SendAppointmentReminder(
 	return c.post(ctx, "/messages/appointment/reminder", payload)
 }
 
+func (c *Client) SendTextMessage(ctx context.Context, payload SendMessageRequest) error {
+	return c.post(ctx, "/messages/send", payload)
+}
+
 type whatsAppStatusResponse struct {
 	Success bool `json:"success"`
 	Data    struct {
