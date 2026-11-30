@@ -13,10 +13,9 @@ import (
 
 var DB *gorm.DB
 
-func ConnectDatabase() {
-
-	dsn := "host=localhost user=postgres password=1234 dbname=passirence port=5432 sslmode=disable"
-
+// ConnectDatabase abre a conexão com o PostgreSQL usando o DSN recebido
+// (DATABASE_URL, ver config.LoadAppConfig) e roda as migrations.
+func ConnectDatabase(dsn string) {
 	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger: logger.New(
 			log.New(os.Stdout, "\r\n", log.LstdFlags),
@@ -30,7 +29,7 @@ func ConnectDatabase() {
 	})
 
 	if err != nil {
-		log.Fatal("Erro ao conectar no banco")
+		log.Fatalf("Erro ao conectar no banco (confira DATABASE_URL): %v", err)
 	}
 
 	log.Println("Banco conectado com sucesso")

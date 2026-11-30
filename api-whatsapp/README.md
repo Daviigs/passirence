@@ -82,7 +82,7 @@ curl -X POST http://localhost:3001/messages/appointment/confirmation \
 
 ## Segurança
 
-- CORS configurável (`CORS_ORIGIN`)
+- CORS configurável (`CORS_ORIGIN`): padrão `http://localhost:4200` em desenvolvimento; em produção é obrigatório e não aceita `*`
 - Rate limit (`RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`)
 - Validação de body com Zod
 - Header opcional `X-API-Key` quando `API_KEY` está definido

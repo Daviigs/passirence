@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -21,12 +22,15 @@ type WhatsAppConfig struct {
 
 // LoadWhatsAppConfig reads WhatsApp integration settings from environment variables.
 //
-// WHATSAPP_API_URL      — base URL (default http://localhost:3001; empty disables integration)
+// WHATSAPP_API_URL      — base URL (padrão http://localhost:3001 só em development;
+//
+//	em production sem valor a integração fica desligada)
+//
 // WHATSAPP_API_TIMEOUT  — timeout in seconds (default 5)
 // WHATSAPP_API_KEY      — optional X-API-Key header
 func LoadWhatsAppConfig() WhatsAppConfig {
-	baseURL := os.Getenv("WHATSAPP_API_URL")
-	if baseURL == "" {
+	baseURL := strings.TrimSpace(os.Getenv("WHATSAPP_API_URL"))
+	if baseURL == "" && !strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), EnvProduction) {
 		baseURL = defaultWhatsAppAPIURL
 	}
 

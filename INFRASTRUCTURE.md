@@ -170,7 +170,7 @@ Front-end Angular
 ```
 
 - O browser **não** fala com o PostgreSQL.
-- O browser **fala diretamente** com as duas APIs (URLs hardcoded `http://localhost:8080` e `http://localhost:3001`).
+- O browser **fala diretamente** com as duas APIs (URLs em `src/environments/`; em dev `http://localhost:8080` e `http://localhost:3001`).
 - A API Go chama a API WhatsApp por HTTP (`WHATSAPP_API_URL`, padrão `http://localhost:3001`).
 - Não há fila, Redis, object storage nem API Gateway no código.
 
@@ -224,11 +224,10 @@ Não há workers, cache distribuído nem serviço de upload.
   - `node_modules` local: ~313 MB (apenas desenvolvimento/build, não precisa ir para o servidor de estáticos).
 - **Dependências relevantes de runtime no browser:** `@angular/*`, `rxjs`, `tslib`. Tailwind é compilado no build.
 - **Node.js em produção?** O resultado do builder `application` é **HTML/JS/CSS estáticos**. **Não é necessário Node.js** só para servir o front, desde que um nginx/Caddy/etc. sirva `dist/web-passirence/browser`. Node **é necessário** para desenvolver e gerar o build. Não há `@angular/ssr` no `package.json` da aplicação (apenas referência transitiva no lock da CLI).
-- **Variáveis de ambiente:** **não há** `.env` no front. URLs e chave estão **hardcoded**:
-  - `API_BASE_URL = 'http://localhost:8080'` (`src/app/core/config/api.config.ts`)
-  - `WHATSAPP_API_BASE_URL = 'http://localhost:3001'`
-  - `WHATSAPP_API_KEY = ''` (`src/app/core/config/whatsapp-api.config.ts`)
-  - Trocar host/porta em produção exige **alterar o código e rebuild** (ou um proxy que apresente essas origens). Isso não está implementado.
+- **Configuração por ambiente:** não há `.env` no front; os valores entram no build por `src/environments/`:
+  - `environment.development.ts` (`ng serve`): `apiUrl = 'http://localhost:8080'`, `whatsappApiUrl = 'http://localhost:3001'`
+  - `environment.ts` (`ng build`, produção): domínios reais **a preencher antes do deploy**
+  - `api.config.ts` e `whatsapp-api.config.ts` só repassam esses valores. Trocar host em produção exige rebuild.
 - **Comunicação com o back-end:** `HttpClient` (REST). Admin WhatsApp faz **polling HTTP a cada 3 s** enquanto o status é `qr_pending` ou `connecting`.
 - **Upload/download de arquivos:** **não existe** (não há `input type="file"`, `FormData` nem endpoints de arquivo).
 
@@ -246,7 +245,7 @@ Não há workers, cache distribuído nem serviço de upload.
 | Comando para executar | **Não documentado** (não há README, Makefile nem scripts). Entrada: `cmd/api/main.go` |
 | Comando para build | **Não documentado** |
 | Porta | **8080** (`r.Run(":8080")`) |
-| Variáveis de ambiente | Ver seção 15. DSN do banco **não** é variável de ambiente (hardcoded em `internal/database/postgres.go`) |
+| Variáveis de ambiente | Ver seção 15. DSN do banco em `DATABASE_URL` |
 | Dependências externas | PostgreSQL local; API WhatsApp HTTP (opcionalmente desligável) |
 | Quantidade de processos | **1 processo** suficiente. O scheduler vive no mesmo processo (`go scheduler.Run`). Múltiplas instâncias **quebrariam** códigos de cancelamento (memória local) e duplicariam lembretes |
 | Processamento assíncrono | Goroutine do scheduler; notificações WhatsApp no fluxo HTTP (chamada HTTP síncrona com timeout, falhas só logadas em confirmação/cancelamento) |
@@ -261,7 +260,7 @@ Não há workers, cache distribuído nem serviço de upload.
 | Operações que podem consumir muita CPU | Cálculo de slots (`BuildAvailabilityCandidates`) é leve. **Não identificado** processamento pesado de CPU |
 | Operações que podem consumir muita RAM | Listar todos os agendamentos/clientes sem `LIMIT` |
 
-CORS fixo: origem `http://localhost:4200` apenas.
+CORS configurável por `CORS_ORIGINS` (padrão `http://localhost:4200` em development).
 
 ## 5.2 `api-whatsapp` (API WhatsApp)
 
@@ -298,7 +297,7 @@ Body JSON limitado a **1 MB**. Rate limit global (default 100 req / 60 s).
 - **Banco:** PostgreSQL.
 - **Versão do servidor:** Não identificado.
 - **ORM/driver:** GORM `v1.31.1` + `gorm.io/driver/postgres` `v1.6.0` (pgx v5).
-- **DSN:** hardcoded (`host=localhost`, `user=postgres`, `dbname=passirence`, `port=5432`, `sslmode=disable`). Senha também está no código-fonte; **não reproduzida neste documento**.
+- **DSN:** variável `DATABASE_URL` (obrigatória). Nada de credencial no código.
 - **Pool de conexões:** **não configurado** no código (`SetMaxOpenConns` / `SetMaxIdleConns` ausentes). Vale o padrão de `database/sql` (ocioso típico baixo; máximo aberto não limitado explicitamente).
 - **Conexão persistente:** sim (pool GORM/sql aberto durante a vida do processo).
 - **Quantidade aproximada de conexões simultâneas esperadas:** Não foi possível determinar. Código não define limite. Carga prevista de barbearia single-tenant é baixa (estimativa: poucas conexões ociosas bastam).
@@ -354,7 +353,7 @@ Pontos objetivos:
 | Volume de dados | Compatível com SQLite numa barbearia pequena (**estimativa**) |
 | Concorrência | Um processo Go + scheduler; SQLite em WAL costuma aguentar essa carga baixa |
 | SQL específico | `regexp_replace(..., 'g')` em `cliente_repository.go` é **PostgreSQL**. SQLite não executa essa query como está |
-| Driver/DSN | Hardcoded para Postgres; AutoMigrate via `postgres.Open` |
+| Driver/DSN | Postgres via `DATABASE_URL`; AutoMigrate via `postgres.Open` |
 | API WhatsApp | Não usa banco; irrelevante para a escolha |
 
 **Conclusão:** para uma instalação pequena, **o modelo de dados seria pequeno o suficiente para SQLite**, mas **não é recomendado (nem possível) no estado atual do código** sem alteração de driver, DSN e da query `regexp_replace`. Trocar para SQLite exigiria mudança de código, o que está fora do escopo deste documento.
@@ -504,16 +503,16 @@ CPU: AMD C-60 · 2 cores · RAM 8 GB · Disco HDD 1 TB · Debian Server sem GUI.
 
 O projeto **não inclui** playbook de produção. Necessário na prática (documentação, não implementação):
 
-- **Reverse proxy** (nginx/Caddy): TLS, servir `dist/web-passirence/browser`, encaminhar `/` estático e, de preferência, as APIs no mesmo domínio (hoje o front aponta para `localhost`, o que **não funciona** para usuários remotos sem rebuild ou proxy/browser no mesmo host).
-- **HTTPS / domínio:** não configurados. CORS da API Go só permite `http://localhost:4200` — um domínio real **será rejeitado pelo CORS atual**.
-- **Banco:** PostgreSQL escutando conforme o DSN (hoje `localhost`). Em produção o DSN hardcoded e `sslmode=disable` são inadequados (ver segurança).
+- **Reverse proxy** (nginx/Caddy): TLS, servir `dist/web-passirence/browser`, encaminhar `/` estático e, de preferência, as APIs no mesmo domínio (o build de produção usa os endereços de `src/environments/environment.ts`).
+- **HTTPS / domínio:** não configurados. Inclua o domínio do site em `CORS_ORIGINS` (API Go) e `CORS_ORIGIN` (API WhatsApp).
+- **Banco:** PostgreSQL conforme `DATABASE_URL`. Em produção, evite `sslmode=disable` se o banco estiver em outra máquina (ver segurança).
 - **Armazenamento:** volume persistente para Postgres e para `storage/auth`.
 - **Backup:** dump Postgres + cópia da pasta de sessão WhatsApp (ou aceitar novo QR após restore).
 - **Logs:** stdout; integrar journald/filebeat **fora** do repo.
 - **Monitoramento:** não há. `/health` existe só na API WhatsApp.
 - **Firewall:** APIs escutam em todas as interfaces (`:8080`, `0.0.0.0:3001`) **sem autenticação** na API Go e com API key **opcional** no WhatsApp. Não expor 8080/3001/5432 na internet.
 - **SSH:** padrão de servidor; não definido no projeto.
-- **Variáveis de ambiente / secrets:** ver seções 15–16. Front e DSN Postgres **não** usam env.
+- **Variáveis de ambiente / secrets:** ver seções 15–16.
 
 ---
 
@@ -581,7 +580,7 @@ Valores secretos omitidos (`***`). Defaults citados vêm de `.env.example` ou do
 | `NODE_ENV=***` | `development` \| `production` \| `test`. Afeta nível do Pino e `pino-http` |
 | `PORT=***` | Porta HTTP (default 3001) |
 | `HOST=***` | Bind (default `0.0.0.0`) |
-| `CORS_ORIGIN=***` | Origens CORS; `*` ou lista separada por vírgula |
+| `CORS_ORIGIN=***` | Origens CORS, lista separada por vírgula. Vazio: `http://localhost:4200` em development. Em production é obrigatória e `*` é recusado |
 | `RATE_LIMIT_WINDOW_MS=***` | Janela do rate limit (default 60000) |
 | `RATE_LIMIT_MAX=***` | Máximo de req na janela (default 100) |
 | `API_KEY=***` | Se definida, exige header `X-API-Key`. Opcional |
@@ -589,20 +588,24 @@ Valores secretos omitidos (`***`). Defaults citados vêm de `.env.example` ou do
 | `RECONNECT_MAX_ATTEMPTS=***` | Tentativas de reconexão (default 10) |
 | `RECONNECT_DELAY_MS=***` | Delay entre tentativas (default 3000) |
 
-## `api-passirence` (`.env.example` + `internal/config/whatsapp.go`)
+## `api-passirence` (`.env.example` + `internal/config/app.go` e `internal/config/whatsapp.go`)
+
+A API lê `api-passirence/.env` na partida (godotenv); variáveis já definidas no ambiente têm prioridade.
 
 | Variável | Função |
 |----------|--------|
-| `WHATSAPP_API_URL=***` | Base URL da API WhatsApp. Se ausente, o código usa `http://localhost:3001` (string vazia **não** desliga a integração) |
+| `APP_ENV=***` | `development` (padrão) ou `production` |
+| `PORT=***` | Porta HTTP (default 8080) |
+| `DATABASE_URL=***` | Conexão com o PostgreSQL. **Obrigatória**, sem padrão no código |
+| `CORS_ORIGINS=***` | Origens CORS separadas por vírgula. Default `http://localhost:4200` só em development; obrigatória em production; `*` recusado |
+| `WHATSAPP_API_URL=***` | Base URL da API WhatsApp. Se ausente, usa `http://localhost:3001` em development; em production a integração fica desligada |
 | `WHATSAPP_API_TIMEOUT=***` | Timeout em segundos (default 5) |
 | `WHATSAPP_API_KEY=***` | Enviado como `X-API-Key` se preenchido |
 | `WHATSAPP_API_DISABLED=***` | `true` ou `1` desliga a integração |
 
-**Não há** variáveis para host/porta da API Go nem para o PostgreSQL. Credenciais do banco estão no código.
-
 ## Front-end
 
-Nenhuma variável de ambiente. Constantes de compilação em `api.config.ts` e `whatsapp-api.config.ts`.
+Sem variáveis de ambiente em runtime: os endereços vêm de `src/environments/` no build. `environment.development.ts` (usado no `ng serve`) aponta para `localhost:8080` e `localhost:3001`; `environment.ts` (build de produção) precisa receber os domínios reais antes do deploy.
 
 ---
 
@@ -613,9 +616,9 @@ Documentação apenas; nada foi alterado.
 - **Autenticação de usuário:** **não implementada** na API Go nem no Angular (`/admin` sem `CanActivate`). Cliente é identificado por **telefone**.
 - **Autorização:** **não há** papéis/ACL. Qualquer cliente HTTP que alcançar a API pode CRUD.
 - **API WhatsApp:** `API_KEY` opcional; se vazia, os endpoints ficam abertos. Helmet ligado. Rate limit ligado.
-- **CORS:** Go: somente `http://localhost:4200`, com credentials. WhatsApp: default `*`.
+- **CORS:** Go: `CORS_ORIGINS`, com credentials (`*` recusado). WhatsApp: `CORS_ORIGIN`, obrigatório e sem `*` em produção.
 - **Rate limiting:** só na API WhatsApp. API Go: **não**.
-- **Secrets:** DSN Postgres com senha **no código**; `API_KEY` / `WHATSAPP_API_KEY` via env. Front tem `WHATSAPP_API_KEY` vazio no fonte (iria para o bundle se preenchido).
+- **Secrets:** DSN Postgres via `DATABASE_URL`; `API_KEY` / `WHATSAPP_API_KEY` via env. Front tem `whatsappApiKey` vazio no environment (iria para o bundle se preenchido).
 - **Exposição de endpoints:** REST completo de negócio sem auth; `GET /health` e WhatsApp connect/logout. Bind `0.0.0.0` na API WhatsApp.
 - **Uploads:** não há.
 - **Validações:** Zod nos bodies de mensagem WhatsApp; validações de domínio na API Go (datas, status, etc.). Alguns handlers de cliente/profissional ainda devolvem `err.Error()` cru em JSON.
@@ -632,7 +635,7 @@ Documentação apenas; nada foi alterado.
 - **Armazenamento:** 20 GB **SSD** (**estimativa**; o domínio não precisa de 1 TB).
 - **Sistema operacional:** Debian Server sem interface gráfica.
 - **Banco:** PostgreSQL (único suportado pelo código), no mesmo host ou local, com backup de dump.
-- **Infraestrutura:** nginx (HTTPS + estáticos + proxy), **um** processo `api-passirence`, **um** processo `api-whatsapp`, PostgreSQL, firewall bloqueando 5432/8080/3001 no WAN, secrets fora do código (hoje parcialmente hardcoded), volume persistente para `storage/auth`. Sem Docker obrigatório. Sem Redis/fila.
+- **Infraestrutura:** nginx (HTTPS + estáticos + proxy), **um** processo `api-passirence`, **um** processo `api-whatsapp`, PostgreSQL, firewall bloqueando 5432/8080/3001 no WAN, secrets fora do código (via variáveis de ambiente), volume persistente para `storage/auth`. Sem Docker obrigatório. Sem Redis/fila.
 
 **Para hospedar esta aplicação no notebook AMD C-60 + 8 GB + 1 TB:**
 
@@ -642,7 +645,7 @@ Documentação apenas; nada foi alterado.
 - **Disco:** capacidade excelente; **HDD** prejudica Postgres e builds.
 - **Banco:** PostgreSQL cabe; latência de disco será sentida nas queries de disponibilidade.
 - **Número estimado de instâncias:** **1** stack; não replicar.
-- **Principais limitações:** CPU antiga, I/O HDD, front apontando para `localhost`, CORS só em `:4200`, ausência de auth, um único processo WhatsApp, estado volátil de cancelamento.
+- **Principais limitações:** CPU antiga, I/O HDD, domínios de produção ainda não definidos no front e no CORS, ausência de auth, um único processo WhatsApp, estado volátil de cancelamento.
 
 ---
 

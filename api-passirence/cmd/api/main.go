@@ -3,18 +3,33 @@ package main
 import (
 	"context"
 
+	"api-passirence/internal/config"
 	"api-passirence/internal/database"
 	"api-passirence/internal/routes"
 	"api-passirence/internal/scheduler"
+	"log"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	// Em desenvolvimento lê o .env da pasta da API. Em produção as variáveis
+	// vêm do ambiente; a ausência do arquivo não é erro.
+	_ = godotenv.Load()
 
-	database.ConnectDatabase()
+	cfg, err := config.LoadAppConfig()
+	if err != nil {
+		log.Fatalf("Configuração inválida (veja api-passirence/.env.example):\n%v", err)
+	}
+
+	if cfg.IsProduction() {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	database.ConnectDatabase(cfg.DatabaseURL)
 
 	ctx := context.Background()
 	scheduler.StartReminderScheduler(ctx)
@@ -22,9 +37,7 @@ func main() {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:4200",
-		},
+		AllowOrigins: cfg.CORSOrigins,
 		AllowMethods: []string{
 			"GET",
 			"POST",
@@ -44,5 +57,7 @@ func main() {
 
 	routes.SetupRoutes(r)
 
-	r.Run(":8080")
+	if err := r.Run(cfg.Addr()); err != nil {
+		log.Fatalf("Erro ao iniciar o servidor: %v", err)
+	}
 }

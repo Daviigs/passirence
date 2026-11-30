@@ -12,6 +12,17 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## Endereços das APIs (por ambiente)
+
+Os endereços não ficam no código dos serviços: eles vêm de `src/environments/`.
+
+| Arquivo | Quando é usado | Valores |
+|---------|----------------|---------|
+| `environment.development.ts` | `npm start` / `ng serve` (e testes) | API Go em `http://localhost:8080`, API WhatsApp em `http://localhost:3001` |
+| `environment.ts` | `npm run build` / `ng build` (produção) | Domínios públicos das APIs (**preencher antes do deploy**) |
+
+Tudo o que está nesses arquivos vai para o bundle público, então não coloque segredos lá. Lembre de liberar o domínio do site em `CORS_ORIGINS` (API Go) e `CORS_ORIGIN` (API WhatsApp).
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

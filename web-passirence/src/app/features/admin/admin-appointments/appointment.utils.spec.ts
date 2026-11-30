@@ -64,7 +64,7 @@ describe('appointment.utils', () => {
   });
 
   describe('layoutCalendarEvents', () => {
-    const base = {
+    const base: Omit<AppointmentCalendarEvent, 'id' | 'status' | 'startTime' | 'endTime'> = {
       clientId: 1,
       professionalId: 1,
       serviceIds: [1],
@@ -76,7 +76,7 @@ describe('appointment.utils', () => {
       statusLabel: 'Agendado',
       services: ['Serviço'],
       serviceItems: [{ id: 1, name: 'Serviço' }],
-    } as const;
+    };
 
     it('evento único ocupa largura total', () => {
       const events: AppointmentCalendarEvent[] = [

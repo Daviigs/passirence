@@ -1,5 +1,7 @@
-/** Base URL da API WhatsApp (Baileys) — porta padrão 3001 */
-export const WHATSAPP_API_BASE_URL = 'http://localhost:3001';
+import { environment } from '../../../environments/environment';
 
-/** Opcional: deve coincidir com API_KEY da api-whatsapp quando definido */
-export const WHATSAPP_API_KEY = '';
+/** Base da API WhatsApp (Baileys), vinda do environment do build (sem barra no fim). */
+export const WHATSAPP_API_BASE_URL = environment.whatsappApiUrl.replace(/\/+$/, '');
+
+/** Opcional: deve coincidir com API_KEY da api-whatsapp quando definido. */
+export const WHATSAPP_API_KEY = environment.whatsappApiKey;
