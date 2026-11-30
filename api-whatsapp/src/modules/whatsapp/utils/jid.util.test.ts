@@ -15,14 +15,22 @@ describe('jid.util', () => {
       expect(shouldIgnoreJid('status@broadcast')).toBe(true);
     });
 
-    it('não ignora chat pessoal', () => {
+    it('não ignora chat pessoal PN', () => {
       expect(shouldIgnoreJid('5511999998888@s.whatsapp.net')).toBe(false);
+    });
+
+    it('não ignora chat pessoal LID', () => {
+      expect(shouldIgnoreJid('71262533607518@lid')).toBe(false);
     });
   });
 
   describe('isPersonalChatJid', () => {
-    it('identifica chat pessoal', () => {
+    it('identifica chat pessoal PN', () => {
       expect(isPersonalChatJid('5511999998888@s.whatsapp.net')).toBe(true);
+    });
+
+    it('identifica chat pessoal LID', () => {
+      expect(isPersonalChatJid('71262533607518@lid')).toBe(true);
     });
 
     it('rejeita grupo', () => {

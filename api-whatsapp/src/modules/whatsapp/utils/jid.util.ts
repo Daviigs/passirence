@@ -7,10 +7,12 @@ export function shouldIgnoreJid(jid: string | undefined | null): boolean {
   return (
     jid.endsWith('@g.us') ||
     jid.endsWith('@broadcast') ||
-    jid === 'status@broadcast'
+    jid === 'status@broadcast' ||
+    jid.endsWith('@newsletter')
   );
 }
 
+/** Chat privado 1:1 (PN ou LID — formato usado pelo WhatsApp multi-dispositivo). */
 export function isPersonalChatJid(jid: string): boolean {
-  return jid.endsWith('@s.whatsapp.net');
+  return jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid');
 }

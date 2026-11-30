@@ -87,12 +87,16 @@ curl -X POST http://localhost:3001/messages/appointment/confirmation \
 - Validação de body com Zod
 - Header opcional `X-API-Key` quando `API_KEY` está definido
 
-## Boas-vindas automáticas
+## Auto-reply (WhatsApp)
 
-Na **primeira mensagem** de cada contato, a API envia a mensagem configurada em `WELCOME_MESSAGE`. Novas mensagens do mesmo número são ignoradas por `WELCOME_COOLDOWN_HOURS` (padrão: 6h). Controle em memória (`Map`), sem banco.
+Respostas automáticas para mensagens recebidas em chat privado:
 
-- Ignora grupos, status e broadcast
-- Ignora mensagens do próprio bot
+- **Boas-vindas:** enviada a cada mensagem enquanto a conversa não estiver em atendimento humano (texto, imagem, áudio, etc.).
+- **ATENDENTE:** ao receber variações do comando (ex.: `atendente`, `ATENDENTE!`), responde com confirmação e entra em modo atendimento humano por **6 horas** (sem novas respostas automáticas).
+- Estado em memória (`Map`), sem banco.
+- Ignora grupos, status, broadcast e mensagens do próprio bot.
+
+Site fixo na mensagem: `barbeariapassirence.com.br`
 
 ## Produção
 

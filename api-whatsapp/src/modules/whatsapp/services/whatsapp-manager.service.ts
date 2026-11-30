@@ -141,6 +141,9 @@ class WhatsAppManagerService {
 
       try {
         const sent = await socket.sendMessage(jid, { text: trimmed });
+        if (!sent?.key || !sent.message) {
+          throw new AppError('Falha ao enviar mensagem', 502, 'SEND_FAILED');
+        }
         sentMessageStore.set(sent.key, sent.message);
         logger.info(
           {

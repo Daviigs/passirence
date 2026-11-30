@@ -13,10 +13,6 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   API_KEY: z.string().optional(),
   AUTH_STATE_PATH: z.string().default('storage/auth'),
-  WELCOME_MESSAGE: z
-    .string()
-    .default('Olá! 👋 Obrigado por entrar em contato. Em breve retornaremos.'),
-  WELCOME_COOLDOWN_HOURS: z.coerce.number().positive().default(6),
   RECONNECT_MAX_ATTEMPTS: z.coerce.number().int().positive().default(10),
   RECONNECT_DELAY_MS: z.coerce.number().int().positive().default(3000),
 });
@@ -34,7 +30,6 @@ export const env = {
   ...data,
   isProduction: data.NODE_ENV === 'production',
   authStatePath: path.resolve(process.cwd(), data.AUTH_STATE_PATH),
-  welcomeCooldownMs: data.WELCOME_COOLDOWN_HOURS * 60 * 60 * 1000,
   corsOrigins:
     data.CORS_ORIGIN === '*'
       ? '*'

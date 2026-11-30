@@ -104,7 +104,7 @@ export async function resolvePhoneToJid(
 
   const ownJid = socket.user?.id;
   const ownDigits = ownJid?.split(':')[0]?.split('@')[0]?.replace(/\D/g, '') ?? '';
-  if (ownDigits && candidates.some((candidate) => ownDigits === candidate || ownDigits.endsWith(candidate) || candidate.endsWith(ownDigits))) {
+  if (ownDigits && ownJid && candidates.some((candidate) => ownDigits === candidate || ownDigits.endsWith(candidate) || candidate.endsWith(ownDigits))) {
     const normalizedOwnJid = ownJid.includes('@')
       ? `${ownJid.split(':')[0]}@${ownJid.split('@')[1]}`
       : `${ownDigits}@s.whatsapp.net`;

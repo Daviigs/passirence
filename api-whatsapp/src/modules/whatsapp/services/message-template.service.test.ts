@@ -8,6 +8,7 @@ import {
 describe('message-template.service', () => {
   it('monta mensagem de confirmação', () => {
     const message = buildAppointmentConfirmationMessage({
+      phone: '5511999998888',
       clientName: 'João',
       service: 'Corte + Barba',
       date: '01/07/2026',
@@ -25,6 +26,7 @@ describe('message-template.service', () => {
 
   it('monta mensagem de cancelamento', () => {
     const message = buildAppointmentCancelMessage({
+      phone: '5511999998888',
       clientName: 'Maria',
       service: 'Barba',
       date: '02/07/2026',
@@ -38,6 +40,7 @@ describe('message-template.service', () => {
 
   it('monta mensagem de lembrete', () => {
     const message = buildAppointmentReminderMessage({
+      phone: '5511999998888',
       clientName: 'Pedro',
       service: 'Corte',
       date: '03/07/2026',

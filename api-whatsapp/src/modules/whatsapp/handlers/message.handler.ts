@@ -1,12 +1,9 @@
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { logger } from '../../../shared/logger/index.js';
 import { sentMessageStore } from '../sessions/sent-message.store.js';
-import { welcomeMessageService } from '../services/welcome-message.service.js';
-import {
-  extractPhoneFromJid,
-  isPersonalChatJid,
-  shouldIgnoreJid,
-} from '../utils/index.js';
+import { conversationStateService } from '../services/conversation-state.service.js';
+import { resolveAutoReply } from '../services/auto-reply.service.js';
+import { extractInboundText, resolveInboundChat } from '../utils/index.js';
 
 export async function handleIncomingMessages(
   socket: WASocket,
@@ -24,27 +21,45 @@ export async function handleIncomingMessages(
 async function processIncomingMessage(socket: WASocket, message: WAMessage): Promise<void> {
   if (message.key.fromMe) return;
 
-  const remoteJid = message.key.remoteJid;
-  if (!remoteJid || shouldIgnoreJid(remoteJid) || !isPersonalChatJid(remoteJid)) {
+  const chat = resolveInboundChat(message);
+  if (!chat) {
+    logger.debug(
+      { remoteJid: message.key.remoteJid, messageId: message.key.id },
+      'Mensagem inbound ignorada (não é chat privado)',
+    );
     return;
   }
 
-  const phone = extractPhoneFromJid(remoteJid);
-  if (!phone) return;
+  const { replyJid, conversationKey } = chat;
 
-  if (!welcomeMessageService.shouldSendWelcome(phone)) {
-    logger.debug({ phone }, 'Boas-vindas ignoradas (cooldown ativo)');
+  if (conversationStateService.isHumanSupportActive(conversationKey)) {
+    logger.debug({ conversationKey, replyJid }, 'Auto-reply ignorado (atendimento humano ativo)');
     return;
   }
 
-  const welcomeText = welcomeMessageService.getMessage();
+  const inboundText = extractInboundText(message);
+  const decision = resolveAutoReply(inboundText);
 
-  const sent = await socket.sendMessage(remoteJid, { text: welcomeText });
+  if (decision.kind === 'human_support') {
+    conversationStateService.startHumanSupport(conversationKey);
+  }
+
+  const sent = await socket.sendMessage(replyJid, { text: decision.text });
+  if (!sent?.key || !sent.message) {
+    logger.error({ replyJid, conversationKey }, 'Falha ao enviar auto-reply (resposta vazia)');
+    return;
+  }
+
   sentMessageStore.set(sent.key, sent.message);
-  welcomeMessageService.markWelcomeSent(phone);
 
   logger.info(
-    { phone, remoteJid, messageId: sent.key.id, pid: process.pid },
-    'Mensagem de boas-vindas enviada',
+    {
+      conversationKey,
+      replyJid,
+      messageId: sent.key.id,
+      replyKind: decision.kind,
+      pid: process.pid,
+    },
+    'Auto-reply enviado',
   );
 }
