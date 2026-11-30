@@ -226,7 +226,7 @@ Não há workers, cache distribuído nem serviço de upload.
 - **Node.js em produção?** O resultado do builder `application` é **HTML/JS/CSS estáticos**. **Não é necessário Node.js** só para servir o front, desde que um nginx/Caddy/etc. sirva `dist/web-passirence/browser`. Node **é necessário** para desenvolver e gerar o build. Não há `@angular/ssr` no `package.json` da aplicação (apenas referência transitiva no lock da CLI).
 - **Configuração por ambiente:** não há `.env` no front; os valores entram no build por `src/environments/`:
   - `environment.development.ts` (`ng serve`): `apiUrl = 'http://localhost:8080'`, `whatsappApiUrl = 'http://localhost:3001'`
-  - `environment.ts` (`ng build`, produção): domínios reais **a preencher antes do deploy**
+  - `environment.ts` (`ng build`, produção): mesmo domínio do site (`https://barbeariapassirence.com.br`), API Go em `/api` e API WhatsApp em `/whatsapp-api` (o proxy reverso tira o prefixo)
   - `api.config.ts` e `whatsapp-api.config.ts` só repassam esses valores. Trocar host em produção exige rebuild.
 - **Comunicação com o back-end:** `HttpClient` (REST). Admin WhatsApp faz **polling HTTP a cada 3 s** enquanto o status é `qr_pending` ou `connecting`.
 - **Upload/download de arquivos:** **não existe** (não há `input type="file"`, `FormData` nem endpoints de arquivo).
@@ -504,7 +504,7 @@ CPU: AMD C-60 · 2 cores · RAM 8 GB · Disco HDD 1 TB · Debian Server sem GUI.
 O projeto **não inclui** playbook de produção. Necessário na prática (documentação, não implementação):
 
 - **Reverse proxy** (nginx/Caddy): TLS, servir `dist/web-passirence/browser`, encaminhar `/` estático e, de preferência, as APIs no mesmo domínio (o build de produção usa os endereços de `src/environments/environment.ts`).
-- **HTTPS / domínio:** não configurados. Inclua o domínio do site em `CORS_ORIGINS` (API Go) e `CORS_ORIGIN` (API WhatsApp).
+- **HTTPS / domínio:** não configurados. Domínio único `https://barbeariapassirence.com.br`: configure `CORS_ORIGINS` (API Go) e `CORS_ORIGIN` (API WhatsApp) com ele, e o proxy reverso com `/api/` → `:8080/` e `/whatsapp-api/` → `:3001/`.
 - **Banco:** PostgreSQL conforme `DATABASE_URL`. Em produção, evite `sslmode=disable` se o banco estiver em outra máquina (ver segurança).
 - **Armazenamento:** volume persistente para Postgres e para `storage/auth`.
 - **Backup:** dump Postgres + cópia da pasta de sessão WhatsApp (ou aceitar novo QR após restore).
@@ -605,7 +605,7 @@ A API lê `api-passirence/.env` na partida (godotenv); variáveis já definidas 
 
 ## Front-end
 
-Sem variáveis de ambiente em runtime: os endereços vêm de `src/environments/` no build. `environment.development.ts` (usado no `ng serve`) aponta para `localhost:8080` e `localhost:3001`; `environment.ts` (build de produção) precisa receber os domínios reais antes do deploy.
+Sem variáveis de ambiente em runtime: os endereços vêm de `src/environments/` no build. `environment.development.ts` (usado no `ng serve`) aponta para `localhost:8080` e `localhost:3001`; `environment.ts` (build de produção) usa `/api` e `/whatsapp-api` no domínio `https://barbeariapassirence.com.br`.
 
 ---
 
@@ -645,7 +645,7 @@ Documentação apenas; nada foi alterado.
 - **Disco:** capacidade excelente; **HDD** prejudica Postgres e builds.
 - **Banco:** PostgreSQL cabe; latência de disco será sentida nas queries de disponibilidade.
 - **Número estimado de instâncias:** **1** stack; não replicar.
-- **Principais limitações:** CPU antiga, I/O HDD, domínios de produção ainda não definidos no front e no CORS, ausência de auth, um único processo WhatsApp, estado volátil de cancelamento.
+- **Principais limitações:** CPU antiga, I/O HDD, ausência de auth, um único processo WhatsApp, estado volátil de cancelamento.
 
 ---
 

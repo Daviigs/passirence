@@ -19,9 +19,16 @@ Os endereços não ficam no código dos serviços: eles vêm de `src/environment
 | Arquivo | Quando é usado | Valores |
 |---------|----------------|---------|
 | `environment.development.ts` | `npm start` / `ng serve` (e testes) | API Go em `http://localhost:8080`, API WhatsApp em `http://localhost:3001` |
-| `environment.ts` | `npm run build` / `ng build` (produção) | Domínios públicos das APIs (**preencher antes do deploy**) |
+| `environment.ts` | `npm run build` / `ng build` (produção) | Mesmo domínio do site (`https://barbeariapassirence.com.br`): API Go em `/api`, API WhatsApp em `/whatsapp-api` |
 
-Tudo o que está nesses arquivos vai para o bundle público, então não coloque segredos lá. Lembre de liberar o domínio do site em `CORS_ORIGINS` (API Go) e `CORS_ORIGIN` (API WhatsApp).
+Em produção o servidor web (nginx/Caddy) precisa repassar os caminhos, tirando o prefixo:
+
+```nginx
+location /api/          { proxy_pass http://127.0.0.1:8080/; }
+location /whatsapp-api/ { proxy_pass http://127.0.0.1:3001/; }
+```
+
+Tudo o que está nesses arquivos vai para o bundle público, então não coloque segredos lá. Nas APIs, use `CORS_ORIGINS=https://barbeariapassirence.com.br` (API Go) e `CORS_ORIGIN=https://barbeariapassirence.com.br` (API WhatsApp).
 
 ## Code scaffolding
 
